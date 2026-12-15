@@ -201,7 +201,7 @@ function renderGrid() {
         <img src="${p.photos[0]}" alt="">
         <span class="find-hint">Tap to find</span>
       </div>
-      <div class="meta"><b>${esc(p.name)}</b><small>${esc(p.aisle || (p.photos.length > 1 ? p.photos.length + ' photo angles' : ''))}</small></div>
+      <div class="meta"><b title="${esc(p.name)}">${esc(shortName(p))}</b><small>${esc(p.aisle || (p.photos.length > 1 ? p.photos.length + ' photo angles' : ''))}</small></div>
       <button class="tog" data-act="hunt" aria-label="${ri >= 0 ? 'Remove from hunt list' : 'Add to hunt list'}"><span>${ri >= 0 ? '✓' : '+'}</span></button>
     </article>`;
   }).join('');
@@ -644,6 +644,7 @@ async function startScan(ids) {
     found: false, got: false, goal: null, cur: null, alpha: 0, lastSeen: -1e9, lastPing: -1e9, warmth: 0, el: null,
   }));
   S.on = true; S.ready = false; S.busy = false; S.heat = 0; S.particles = [];
+  S.jobs = []; S.hot = new Map();
   $('#home').classList.remove('active');
   $('#scan').classList.add('active');
   $('#done').hidden = true;
@@ -816,7 +817,7 @@ $('#testPhoto').onchange = async (e) => {
 function usePhoto(img) {
   if (!S.on) return;
   const iw = img.naturalWidth || img.width, ih = img.naturalHeight || img.height;
-  const s = Math.min(1, 1600 / Math.max(iw, ih));
+  const s = Math.min(1, 2400 / Math.max(iw, ih));
   const c = document.createElement('canvas');
   c.width = Math.round(iw * s);
   c.height = Math.round(ih * s);
@@ -825,6 +826,7 @@ function usePhoto(img) {
   tracker.postMessage({ type: 'clear' });
   S.kind = 'photo'; S.src = c; S.texDirty = true;
   S.targets.forEach((t) => { t.goal = t.cur = null; t.alpha = 0; t.lastSeen = -1e9; t.found = false; });
+  S.jobs = []; S.hot = new Map();
   scanMsg(engineReady ? null : '<div class="spin"></div>Warming up the vision engine…');
 }
 
@@ -870,6 +872,67 @@ function grab(canvas, ctx, maxSide) {
   return { fs, d: ctx.getImageData(0, 0, fw, fh) };
 }
 
+/* ---- far-away products: zoomed tiles ----
+ * The whole-frame pass needs a product ~75px wide (≈⅛ of the screen). For a whole section seen
+ * from across the aisle, the frame is also cut into overlapping tiles at full camera resolution and
+ * each one is enlarged before detection: products down to ~45 camera pixels (≈4% of the width).
+ * Tiles take turns with the whole-frame pass; a tile with a hint gets re-run zoomed in further,
+ * and a tile where something was found is revisited often to keep the outline fresh. */
+const FAR = { fast: 630, deep: 840, frac: 0.22 };
+
+function visibleRect() {
+  const [vw, vh] = srcSize();
+  if (S.kind === 'photo' || !view) return { x: 0, y: 0, w: vw, h: vh };
+  // The camera view is cropped to fill the screen: only tile what the user can see.
+  const x0 = clamp(-view.ox / view.sc, 0, vw), y0 = clamp(-view.oy / view.sc, 0, vh);
+  const x1 = clamp((glCanvas.width - view.ox) / view.sc, 0, vw), y1 = clamp((glCanvas.height - view.oy) / view.sc, 0, vh);
+  return { x: x0, y: y0, w: x1 - x0, h: y1 - y0 };
+}
+
+function tileJobs() {
+  const [vw, vh] = srcSize();
+  const r = visibleRect();
+  const T = Math.round(Math.max(vw, vh) * FAR.frac);
+  if (r.w < T * 1.2 && r.h < T * 1.2) return [];
+  const step = T * 0.78; // ~22% overlap so a product on a seam is whole in some tile
+  const nx = Math.max(1, Math.ceil((r.w - T) / step) + 1), ny = Math.max(1, Math.ceil((r.h - T) / step) + 1);
+  const tiles = [];
+  for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) {
+    const x = nx === 1 ? r.x + (r.w - T) / 2 : r.x + (i * (r.w - T)) / (nx - 1);
+    const y = ny === 1 ? r.y + (r.h - T) / 2 : r.y + (j * (r.h - T)) / (ny - 1);
+    tiles.push({ kind: 'tile', x: Math.round(x), y: Math.round(y), T, size: FAR.fast, key: `${i},${j}` });
+  }
+  // Center first: that's where people aim.
+  const cx = r.x + r.w / 2, cy = r.y + r.h / 2;
+  return tiles.sort((a, b) => Math.hypot(a.x + T / 2 - cx, a.y + T / 2 - cy) - Math.hypot(b.x + T / 2 - cx, b.y + T / 2 - cy));
+}
+
+/** What the detector looks at next. */
+function nextJob() {
+  S.jobN = (S.jobN || 0) + 1;
+  const now = performance.now();
+  // Tiles where a product was found: revisit every other job so its outline keeps up.
+  for (const [k, h] of S.hot) if (now - h.at > 4000) S.hot.delete(k);
+  if (S.hot.size && S.jobN % 2 === 0) {
+    const hot = [...S.hot.values()].sort((a, b) => a.last - b.last)[0];
+    hot.last = now;
+    return hot.job;
+  }
+  if (S.jobs.length) return S.jobs.shift();
+  // New sweep: whole frame, then tiles with the whole frame repeated every 4 tiles (for close-ups).
+  const tiles = tileJobs();
+  S.jobs = [];
+  tiles.forEach((t, i) => { if (i && i % 4 === 0) S.jobs.push({ kind: 'whole' }); S.jobs.push(t); });
+  return { kind: 'whole' };
+}
+
+function grabTile(job) {
+  if (cap.width !== job.size || cap.height !== job.size) { cap.width = cap.height = job.size; }
+  capCtx.imageSmoothingQuality = 'high';
+  capCtx.drawImage(S.src, job.x, job.y, job.T, job.T, 0, 0, job.size, job.size);
+  return capCtx.getImageData(0, 0, job.size, job.size);
+}
+
 /** Every frame → tracker (fast). When the detector is free, the same moment → detector. */
 function pump(now) {
   if (S.kind === 'camera' && video.readyState < 2) return;
@@ -891,10 +954,18 @@ function pump(now) {
     tracker.postMessage({ type: 'frame', seq, w: d.width, h: d.height, buf: d.data.buffer }, [d.data.buffer]);
   }
   if (wantDetect) {
-    // Products must be ~75px wide in this frame to be recognized: 1024 balances reach vs. speed.
-    const { fs, d } = grab(cap, capCtx, S.kind === 'photo' ? 1100 : 1024);
+    const job = nextJob();
+    let d, k, ox = 0, oy = 0;
+    if (job.kind === 'tile') {
+      d = grabTile(job);
+      k = job.T / job.size; ox = job.x; oy = job.y;
+    } else {
+      // Products must be ~75px wide in this frame to be recognized: 1024 balances reach vs. speed.
+      const g = grab(cap, capCtx, S.kind === 'photo' ? 1100 : 1024);
+      d = g.d; k = 1 / g.fs;
+    }
     S.busy = true; S.busySince = now; S.lastSend = now;
-    S.pending = { seq, fs, src: S.src };
+    S.pending = { seq, k, ox, oy, job, src: S.src };
     worker.postMessage({ type: 'frame', w: d.width, h: d.height, buf: d.data.buffer, seq }, [d.data.buffer]);
   }
 }
@@ -918,14 +989,28 @@ function onTracks(m) {
 function onResult(m) {
   S.busy = false;
   if (!S.on || !S.pending || m.seq !== S.pending.seq || S.pending.src !== S.src) return;
-  const fs = S.pending.fs;
+  const { k, ox, oy, job } = S.pending;
   const now = performance.now();
+  const isTile = job.kind === 'tile';
   for (const t of S.targets) {
     if (t.got) continue;
-    t.warmth = m.warmth?.[t.p.id] || 0;
+    // Jobs look at different parts of the view, so let the hint fade instead of jumping around.
+    const w = m.warmth?.[t.p.id] || 0;
+    t.warmth = Math.max(w, t.warmth * 0.85);
     const det = m.dets.find((d) => d.id === t.p.id);
-    if (!det) continue;
-    const q = orderQuad(det.corners.map((v) => v / fs));
+    if (!det) {
+      // A hint in a quick tile → look at that tile again, zoomed in further, right away.
+      if (isTile && job.size === FAR.fast && w >= 6 && !S.jobs.some((j) => j.key === job.key && j.size === FAR.deep)) {
+        S.jobs.unshift({ ...job, size: FAR.deep });
+      }
+      continue;
+    }
+    const q = orderQuad(det.corners.map((v, i) => v * k + (i % 2 ? oy : ox)));
+    t.far = isTile;
+    if (isTile) {
+      const prev = S.hot.get(job.key);
+      S.hot.set(job.key, { job, at: now, last: prev ? prev.last : now });
+    }
     const ts = S.scales.get(m.seq);
     if (trackerReady && ts) tracker.postMessage({ type: 'seed', id: t.p.id, seq: m.seq, quad: q.map((v) => v * ts) });
     // Use the (slightly stale) detection directly unless the tracker is already following it.
@@ -1107,7 +1192,7 @@ function updateHeat(anyVisible) {
   else if (S.heat > 0.6) { title = 'Hot — it’s right here'; sub = 'Slow down, scan each shelf'; }
   else if (S.heat > 0.35) { title = 'Warmer…'; sub = 'Keep going this way'; }
   else if (S.heat > 0.15) { title = 'Getting a hint'; sub = 'Hold steady for a moment'; }
-  else { title = 'Scanning'; sub = 'Get close: small items like spice jars should fill ~⅛ of the screen'; }
+  else { title = 'Scanning'; sub = 'Hold still on each section for a few seconds'; }
   const key = on + title;
   if (key === lastHeatKey) return;
   lastHeatKey = key;
@@ -1138,11 +1223,12 @@ function loop(now) {
 
   let anyVisible = false;
   for (const t of S.targets) {
-    const visible = !t.got && t.goal && now - t.lastSeen < 650;
+    // Far finds are refreshed less often (the tile has to come round again), so they're held longer.
+    const visible = !t.got && t.goal && now - t.lastSeen < (t.far ? 1800 : 650);
     if (visible) anyVisible = true;
     t.alpha += ((visible ? 1 : 0) - t.alpha) * (visible ? 0.22 : 0.07);
     if (t.cur && t.goal) for (let i = 0; i < 8; i++) t.cur[i] += (t.goal[i] - t.cur[i]) * 0.4;
-    if (t.found && !t.got && now - t.lastSeen > 1200) { t.found = false; t.chip.classList.remove('found'); }
+    if (t.found && !t.got && now - t.lastSeen > (t.far ? 2600 : 1200)) { t.found = false; t.chip.classList.remove('found'); }
     // sparkles along the outline
     if (t.alpha > 0.5 && t.cur && Math.random() < 0.6) {
       const q = toScreen(t.cur);

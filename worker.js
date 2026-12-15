@@ -8,8 +8,13 @@ const OPENCV_URL = 'https://docs.opencv.org/4.10.0/opencv.js';
 const RATIO = 0.8;         // Lowe ratio test
 const MIN_GOOD = 8;        // matches needed before trying a homography
 const MIN_INLIERS = 7;     // RANSAC inliers needed to call it "found"
+const STRONG = 25;         // this many inliers is trusted without the look check
+const GX = 6, GY = 12;     // look check: grid of average colors compared with the reference photo
+const MIN_LOOK = 0.7;      // ...and how alike they must be (correlation, -1..1; look-alikes scored ≤0.63 in tests)
 
 let cv = null;
+let DEBUG = false;
+const dbg = [];
 let detector = null;
 let detectorName = '';
 let matcher;
@@ -68,7 +73,8 @@ self.onmessage = (e) => {
 
 function handle(msg) {
   try {
-    if (msg.type === 'targets') setTargets(msg.targets);
+    if (msg.type === 'debug') DEBUG = !!msg.on;
+    else if (msg.type === 'targets') setTargets(msg.targets);
     else if (msg.type === 'frame') detect(msg.w, msg.h, msg.buf, msg.seq);
     else if (msg.type === 'probe') {
       const gray = toGray(msg.w, msg.h, msg.buf);
@@ -83,13 +89,47 @@ function handle(msg) {
   }
 }
 
-function toGray(w, h, buf) {
+function toGray(w, h, buf, keep) {
   const rgba = new cv.Mat(h, w, cv.CV_8UC4);
   rgba.data.set(new Uint8Array(buf));
   const gray = new cv.Mat();
   cv.cvtColor(rgba, gray, cv.COLOR_RGBA2GRAY);
-  rgba.delete();
+  if (keep) keep.rgba = rgba; else rgba.delete();
   return gray;
+}
+
+/** A small "fingerprint" of an image: GX×GY cell colors, brightness-normalized, zero-mean. */
+function lookOf(rgba) {
+  const small = new cv.Mat();
+  cv.resize(rgba, small, new cv.Size(GX, GY), 0, 0, cv.INTER_AREA);
+  const d = small.data, v = new Float32Array(GX * GY * 3);
+  let sum = 0;
+  for (let i = 0, j = 0; i < GX * GY; i++) for (let c = 0; c < 3; c++, j++) { v[j] = d[i * 4 + c]; sum += v[j]; }
+  small.delete();
+  const mean = sum / v.length;
+  let n = 0;
+  for (let j = 0; j < v.length; j++) { v[j] = v[j] / (mean || 1) - 1; n += v[j] * v[j]; }
+  n = Math.sqrt(n) || 1;
+  for (let j = 0; j < v.length; j++) v[j] /= n;
+  return v;
+}
+
+/** How much the frame region the homography points at looks like the reference (correlation). */
+function lookScore(frameRgba, H, t) {
+  // Warp the candidate back into the reference's frame at a modest size, then fingerprint it.
+  const pw = 48, ph = Math.max(24, Math.round((48 * t.h) / t.w));
+  const S = cv.matFromArray(3, 3, cv.CV_64F, [t.w / pw, 0, 0, 0, t.h / ph, 0, 0, 0, 1]);
+  const M = new cv.Mat();
+  const none = new cv.Mat();
+  cv.gemm(H, S, 1, none, 0, M); // patch → reference → frame
+  none.delete();
+  const out = new cv.Mat();
+  cv.warpPerspective(frameRgba, out, M, new cv.Size(pw, ph), cv.INTER_LINEAR | cv.WARP_INVERSE_MAP, cv.BORDER_REPLICATE);
+  const v = lookOf(out);
+  S.delete(); M.delete(); out.delete();
+  let dot = 0;
+  for (let j = 0; j < v.length; j++) dot += v[j] * t.look[j];
+  return dot;
 }
 
 function features(gray) {
@@ -115,10 +155,13 @@ function setTargets(list) {
     for (const img of t.images) {
       keep.add(img.key);
       if (!targets.has(img.key)) {
-        const gray = toGray(img.w, img.h, img.buf);
+        const keep = {};
+        const gray = toGray(img.w, img.h, img.buf, keep);
         const f = features(gray);
         gray.delete();
-        targets.set(img.key, { id: t.id, pts: f.pts, des: f.des, n: f.n, w: img.w, h: img.h });
+        const look = lookOf(keep.rgba);
+        keep.rgba.delete();
+        targets.set(img.key, { id: t.id, pts: f.pts, des: f.des, n: f.n, w: img.w, h: img.h, look });
       }
       info.push({ id: t.id, key: img.key, features: targets.get(img.key).n });
     }
@@ -131,9 +174,11 @@ function setTargets(list) {
 
 function detect(w, h, buf, seq) {
   const t0 = performance.now();
-  const gray = toGray(w, h, buf);
+  const keep = {};
+  const gray = toGray(w, h, buf, keep);
   const f = features(gray);
   gray.delete();
+  const frameRgba = keep.rgba;
 
   const best = new Map();
   const warmth = {};
@@ -160,20 +205,22 @@ function detect(w, h, buf, seq) {
       const good = src.length / 2;
       warmth[t.id] = Math.max(warmth[t.id] || 0, good);
       if (good < MIN_GOOD) continue;
-      const det = homography(src, dst, good, t, w, h);
+      const det = homography(src, dst, good, t, w, h, frameRgba);
       if (det && (!best.has(t.id) || best.get(t.id).inliers < det.inliers)) best.set(t.id, det);
     }
   }
   f.des.delete();
+  frameRgba.delete();
   postMessage({
     type: 'result', seq,
     dets: [...best.values()],
+    debug: DEBUG ? dbg.splice(0) : undefined,
     warmth, features: f.n,
     ms: Math.round(performance.now() - t0),
   });
 }
 
-function homography(src, dst, good, t, w, h) {
+function homography(src, dst, good, t, w, h, frameRgba) {
   const s = cv.matFromArray(good, 1, cv.CV_32FC2, src);
   const d = cv.matFromArray(good, 1, cv.CV_32FC2, dst);
   const mask = new cv.Mat();
@@ -187,7 +234,12 @@ function homography(src, dst, good, t, w, h) {
       cv.perspectiveTransform(c, o, H);
       const q = Array.from(o.data32F);
       c.delete(); o.delete();
-      if (validQuad(q, w, h)) out = { id: t.id, corners: q, inliers, good };
+      if (validQuad(q, w, h)) {
+        // Few matches can come from a shared brand logo on a look-alike product: check the whole label.
+        const look = inliers >= STRONG ? 1 : lookScore(frameRgba, H, t);
+        if (DEBUG) dbg.push({ id: t.id, inliers, look: Math.round(look * 100) / 100, corners: q });
+        if (look >= MIN_LOOK) out = { id: t.id, corners: q, inliers, good, look };
+      }
     }
   }
   s.delete(); d.delete(); mask.delete(); H.delete();

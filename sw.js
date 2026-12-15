@@ -1,5 +1,5 @@
 /* Shelf Finder — service worker: installable + works with spotty in-store signal. */
-const VERSION = 'sf-v5';
+const VERSION = 'sf-v7';
 const SHELL = [
   './', './index.html', './styles.css', './app.js', './worker.js', './tracker.js', './catalog.js', './shelf.html',
   './manifest.webmanifest', './icons/icon-192.png', './icons/apple-touch-icon.png', './icons/favicon.png',
