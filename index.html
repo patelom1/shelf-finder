@@ -3,11 +3,11 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover, user-scalable=no">
-<meta name="theme-color" content="#07060d">
+<meta name="theme-color" content="#f7f3ee">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Shelf Finder">
-<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="format-detection" content="telephone=no">
 <title>Shelf Finder</title>
 <link rel="manifest" href="manifest.webmanifest">
@@ -15,59 +15,96 @@
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;700&family=Unbounded:wght@500;700;900&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,700&family=Fraunces:ital,opsz,wght@0,9..144,500;0,9..144,600;1,9..144,500&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="styles.css">
 </head>
 <body>
 <div class="bg" aria-hidden="true">
   <span class="blob b1"></span><span class="blob b2"></span><span class="blob b3"></span>
-  <div class="grid-floor"></div>
   <div class="grain"></div>
 </div>
 
 <!-- ================= HOME ================= -->
-<main id="home" class="screen active">
+<main id="home" class="screen active" data-view="home">
   <header class="top">
-    <div class="logo"><span class="logo-mark"><i></i></span>Shelf<b>Finder</b></div>
+    <div class="logo"><span class="logo-mark"><i></i></span>Shelf <b>Finder</b></div>
     <div class="engine" id="engine" data-state="loading" title="Vision engine"><i></i><span>Loading</span></div>
   </header>
 
-  <section class="greet">
-    <h1>What are we <span class="pop">hunting</span> today?</h1>
-  </section>
+  <!-- ---------- Home view ---------- -->
+  <div class="view view-home">
+    <section class="hero">
+      <p class="hello" id="hello">Hello</p>
+      <h1>Find it on the shelf <em>at a glance.</em></h1>
+      <p class="lede">Walk the aisle with your camera. Everything softly fades to gray, except the things you came for.</p>
+    </section>
 
-  <div class="searchwrap">
-    <div class="search">
-      <svg viewBox="0 0 24 24" width="20" height="20"><circle cx="11" cy="11" r="7" fill="none" stroke="currentColor" stroke-width="2.2"/><path d="M16.5 16.5L21 21" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>
-      <input id="q" type="search" placeholder="Search your products" autocomplete="off" autocorrect="off" enterkeyhint="search">
-      <button class="clear" id="qClear" aria-label="Clear search" hidden>✕</button>
-    </div>
-  </div>
-
-  <div class="install" id="install" hidden>
-    <img src="icons/icon-192.png" alt="">
-    <div><b>Put it on your Home Screen</b><small id="installText">Full-screen scanning, works on weak store Wi-Fi.</small></div>
-    <button class="btn mini" id="installBtn">How?</button>
-    <button class="x-plain" id="installX" aria-label="Dismiss">✕</button>
-  </div>
-
-  <section class="hunt" id="hunt" hidden>
-    <div class="sec-head"><h2>Hunt list</h2><small id="huntCount"></small></div>
-    <div class="hunt-row" id="huntRow"></div>
-  </section>
-
-  <section id="catalog">
-    <div class="sec-head"><h2>Your products</h2><small id="count"></small></div>
-    <div id="grid" class="grid"></div>
-  </section>
-
-  <div id="empty" class="empty" hidden>
     <div class="demo" id="demo" aria-hidden="true"><div class="demo-scan"></div></div>
-    <h3>Teach it your first product</h3>
-    <p>Snap the front of a package and crop it tight. Then walk the aisle and it will glow while everything else turns gray.</p>
-    <div class="empty-acts">
-      <button class="btn primary" id="emptyAdd">＋ Add a product</button>
-      <button class="btn ghost" id="emptyStarter">✦ Load a test pack</button>
+
+    <div class="install" id="install" hidden>
+      <img src="icons/icon-192.png" alt="">
+      <div><b>Put it on your Home Screen</b><small id="installText">Full-screen scanning, works on weak store Wi-Fi.</small></div>
+      <button class="btn mini" id="installBtn">How?</button>
+      <button class="x-plain" id="installX" aria-label="Dismiss">✕</button>
+    </div>
+
+    <section class="ready" id="ready">
+      <div class="ready-head">
+        <div><small class="eyebrow">Your list</small><h2 id="readyTitle">Ready when you are</h2></div>
+        <button class="link" id="readyEdit">Edit</button>
+      </div>
+      <div class="ready-items" id="readyItems"></div>
+      <p class="ready-empty" id="readyEmpty">Pick up to 4 things you’re looking for, then start scanning.</p>
+      <button class="btn primary big" id="startBtn">
+        <svg viewBox="0 0 24 24" width="22" height="22"><path d="M4 8V6a2 2 0 012-2h2M16 4h2a2 2 0 012 2v2M20 16v2a2 2 0 01-2 2h-2M8 20H6a2 2 0 01-2-2v-2" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/><rect x="9" y="8" width="6" height="8" rx="1.5" fill="currentColor"/></svg>
+        <span id="startText">Start scanning</span>
+      </button>
+      <p class="ready-tip" id="readyTip">No need to stop: just keep walking and your items light up as you pass.</p>
+    </section>
+
+    <section class="steps">
+      <h2>How it works</h2>
+      <ol>
+        <li><span class="dot d1">1</span><div><b>Pick your products</b><small>Search real products or snap the box yourself.</small></div></li>
+        <li><span class="dot d2">2</span><div><b>Walk the aisle</b><small>Point your phone at the shelves as you go.</small></div></li>
+        <li><span class="dot d3">3</span><div><b>It lights up</b><small>Your item glows in color; the rest turns gray.</small></div></li>
+      </ol>
+    </section>
+
+    <section class="quick">
+      <button class="qbtn" id="qAdd"><span class="qi q1">＋</span>Add a product</button>
+      <button class="qbtn" id="qPacks"><span class="qi q2">✦</span>Try a test pack</button>
+    </section>
+  </div>
+
+  <!-- ---------- Products view ---------- -->
+  <div class="view view-lib">
+    <div class="lib-head">
+      <div><small class="eyebrow">Library</small><h1 class="h-lib">Your products</h1></div>
+      <button class="btn mini add" id="libAdd">＋ Add</button>
+    </div>
+
+    <div class="searchwrap">
+      <div class="search">
+        <svg viewBox="0 0 24 24" width="20" height="20"><circle cx="11" cy="11" r="7" fill="none" stroke="currentColor" stroke-width="2.2"/><path d="M16.5 16.5L21 21" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>
+        <input id="q" type="search" placeholder="Search your products" autocomplete="off" autocorrect="off" enterkeyhint="search">
+        <button class="clear" id="qClear" aria-label="Clear search" hidden>✕</button>
+      </div>
+    </div>
+    <p class="lib-tip" id="libTip">Tap <b>＋</b> to put a product on your list. Tap the photo to find just that one now.</p>
+
+    <section id="catalog">
+      <div class="sec-head"><h2>All products</h2><small id="count"></small></div>
+      <div id="grid" class="grid"></div>
+    </section>
+
+    <div id="empty" class="empty" hidden>
+      <h3>Teach it your first product</h3>
+      <p>Search a real product or snap the front of a package. Then walk the aisle and it will glow while everything else turns gray.</p>
+      <div class="empty-acts">
+        <button class="btn primary" id="emptyAdd">＋ Add a product</button>
+        <button class="btn ghost" id="emptyStarter">✦ Load a test pack</button>
+      </div>
     </div>
   </div>
 
@@ -85,18 +122,17 @@
 
 <!-- ================= TAB BAR ================= -->
 <nav class="tabbar" id="tabbar">
-  <button class="tab" id="tabTop" aria-label="Products">
-    <svg viewBox="0 0 24 24" width="24" height="24"><rect x="3.5" y="3.5" width="7" height="7" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><rect x="13.5" y="3.5" width="7" height="7" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><rect x="3.5" y="13.5" width="7" height="7" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><rect x="13.5" y="13.5" width="7" height="7" rx="2" fill="none" stroke="currentColor" stroke-width="2"/></svg>
-    <span>Products</span>
+  <button class="tab on" id="tabHome" aria-label="Home">
+    <svg viewBox="0 0 24 24" width="24" height="24"><path d="M4 11l8-6.5 8 6.5V19a1.5 1.5 0 01-1.5 1.5H15v-5h-6v5H5.5A1.5 1.5 0 014 19z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>
+    <span>Home</span>
   </button>
   <button class="fab" id="fab" aria-label="Start scanning">
-    <span class="fab-ring"></span>
     <svg viewBox="0 0 24 24" width="30" height="30"><path d="M4 8V6a2 2 0 012-2h2M16 4h2a2 2 0 012 2v2M20 16v2a2 2 0 01-2 2h-2M8 20H6a2 2 0 01-2-2v-2" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/><rect x="9" y="8" width="6" height="8" rx="1.5" fill="currentColor"/></svg>
     <b class="fab-badge" id="fabBadge" hidden></b>
   </button>
-  <button class="tab" id="tabAdd" aria-label="Add product">
-    <svg viewBox="0 0 24 24" width="24" height="24"><circle cx="12" cy="12" r="8.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 8v8M8 12h8" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
-    <span>Add</span>
+  <button class="tab" id="tabLib" aria-label="Products">
+    <svg viewBox="0 0 24 24" width="24" height="24"><rect x="3.5" y="3.5" width="7" height="7" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><rect x="13.5" y="3.5" width="7" height="7" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><rect x="3.5" y="13.5" width="7" height="7" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><rect x="13.5" y="13.5" width="7" height="7" rx="2" fill="none" stroke="currentColor" stroke-width="2"/></svg>
+    <span>Products</span>
   </button>
 </nav>
 
@@ -162,7 +198,7 @@
   <div class="scan-bottom">
     <div class="heat" id="heat">
       <div class="heat-bars" id="heatBars"></div>
-      <div class="heat-text"><b id="heatText">Scanning</b><small id="heatSub">Walk slowly · hold steady</small></div>
+      <div class="heat-text"><b id="heatText">Scanning</b><small id="heatSub">Keep walking, it looks as you go</small></div>
     </div>
   </div>
 

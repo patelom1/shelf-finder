@@ -1,7 +1,8 @@
 /* Shelf Finder — main app */
 import { PACKS, DECOYS, searchProducts, topHit, fetchPhoto, blobToImage, toDataURL, drawShelf, packPhoto } from './catalog.js';
 const $ = (s, el = document) => el.querySelector(s);
-const NEON = ['#ff3b6b', '#2ee6ff', '#c6ff3d', '#ffb21e'];
+// Soft pastel highlight colors (one per item on the list). Kept light so dark text reads on them.
+const NEON = ['#f4a088', '#86c0e8', '#94cfa6', '#b9a3f0'];
 const MAX_HUNT = 4;
 const KEY = 'shelffinder.products.v1';
 const RUN_KEY = 'shelffinder.run.v1';
@@ -116,7 +117,7 @@ async function probe(dataURL) {
  * ======================================================= */
 (function demo() {
   const el = $('#demo');
-  const hues = ['#e94b3c', '#f2b134', '#3d7be0', '#47b26b', '#9b59d0', '#f07aa8', '#2bb5b8', '#f5d63d', '#e8743b', '#5b6cf0'];
+  const hues = ['#f2a58c', '#f1d38e', '#8cc3e6', '#93c9a3', '#b8a6ec', '#e8899a', '#9fd6d0', '#f6c3a6', '#c9b6e4', '#a9cfe9'];
   const names = ['Cereal · Aisle 7', 'Salsa · Aisle 12', 'Coffee · Aisle 4', 'Crackers · Aisle 9', 'Granola · Aisle 8', 'Chips · Aisle 12', 'Oatmeal · Aisle 7'];
   for (let r = 0; r < 3; r++) {
     const shelf = document.createElement('div');
@@ -146,11 +147,11 @@ async function probe(dataURL) {
     pk.style.setProperty('--c', c);
     pk.classList.add('hit');
     tag.style.setProperty('--c', c);
-    tag.textContent = '◉ ' + names[n % names.length];
+    tag.textContent = names[n % names.length];
     const er = el.getBoundingClientRect();
     const pr = pk.getBoundingClientRect();
     tag.style.left = clamp(pr.left - er.left + pr.width / 2, 70, er.width - 70) + 'px';
-    tag.style.top = pr.top - er.top - 12 + 'px';
+    tag.style.top = Math.max(30, pr.top - er.top - 8) + 'px';
     last = pk;
     n++;
   };
@@ -192,6 +193,7 @@ function renderGrid() {
   $('#qClear').hidden = !q;
   $('#count').textContent = products.length ? `${products.length}` : '';
   $('#catalog').hidden = !list.length;
+  $('#libTip').hidden = !products.length;
   grid.innerHTML = list.map((p, i) => {
     const ri = run.indexOf(p.id);
     const c = ri >= 0 ? NEON[ri] : NEON[0];
@@ -209,11 +211,10 @@ function renderGrid() {
   const empty = $('#empty');
   empty.hidden = list.length > 0;
   if (!list.length) {
-    $('#demo').hidden = !!q;
     $('h3', empty).textContent = q ? `Nothing called “${q}” yet` : 'Teach it your first product';
     $('p', empty).textContent = q
       ? 'Add it once with a photo and it will be findable forever.'
-      : 'Snap the front of a package and crop it tight. Then walk the aisle and it will glow while everything else turns gray.';
+      : 'Search a real product or snap the front of a package. Then walk the aisle and it will glow while everything else turns gray.';
     $('#emptyAdd').textContent = q ? `＋ Add “${q.slice(0, 24)}”` : '＋ Add a product';
   }
   renderHunt();
@@ -221,27 +222,50 @@ function renderGrid() {
 
 function renderHunt() {
   const items = run.map((id) => products.find((x) => x.id === id)).filter(Boolean);
-  $('#hunt').hidden = !items.length;
-  $('#huntCount').textContent = `${items.length} of ${MAX_HUNT}`;
-  $('#huntRow').innerHTML = items.map((p, i) => `
-    <div class="hitem" style="--c:${NEON[i]};animation-delay:${i * 50}ms">
-      <img src="${p.photos[0]}" alt=""><i></i><b>${esc(shortName(p))}</b>
-      <button data-rm="${p.id}" aria-label="Remove"><span>✕</span></button>
-    </div>`).join('') + (items.length ? `
-    <button class="hstart" id="hstart">
-      <svg viewBox="0 0 24 24"><path d="M4 8V6a2 2 0 012-2h2M16 4h2a2 2 0 012 2v2M20 16v2a2 2 0 01-2 2h-2M8 20H6a2 2 0 01-2-2v-2" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/><rect x="9" y="8" width="6" height="8" rx="1.5" fill="currentColor"/></svg>
-      Start hunt
-    </button>` : '');
+  const n = items.length;
+  $('#readyItems').innerHTML = items.map((p, i) => `
+    <div class="ritem" style="--c:${NEON[i]};animation-delay:${i * 50}ms">
+      <div class="rimg"><img src="${p.photos[0]}" alt=""></div><b>${esc(shortName(p))}</b>
+      <button data-rm="${p.id}" aria-label="Remove ${esc(p.name)}">✕</button>
+    </div>`).join('') + (n && n < MAX_HUNT ? `
+    <button class="ritem addmore" data-more><div class="rimg">＋</div><b>Add more</b></button>` : '');
+  $('#readyItems').hidden = !n;
+  $('#readyEmpty').hidden = !!n;
+  $('#readyEdit').hidden = !n;
+  $('#readyTip').hidden = !n;
+  $('#readyTitle').textContent = n ? `${n} item${n > 1 ? 's' : ''}, ready when you are` : 'What are you looking for?';
+  $('#startText').textContent = n ? 'Start scanning' : products.length ? 'Choose products' : 'Add your first product';
+  $('#startBtn').classList.toggle('go', !!n);
   const badge = $('#fabBadge');
-  badge.hidden = !items.length;
-  badge.textContent = items.length;
+  badge.hidden = !n;
+  badge.textContent = n;
 }
 
-$('#huntRow').addEventListener('click', (e) => {
+$('#readyItems').addEventListener('click', (e) => {
   const rm = e.target.closest('[data-rm]');
   if (rm) { haptic(); toggleRun(rm.dataset.rm); return; }
-  if (e.target.closest('#hstart')) startScan([...run]);
+  if (e.target.closest('[data-more]')) setView('lib');
 });
+$('#readyEdit').onclick = () => setView('lib');
+$('#startBtn').onclick = () => {
+  haptic(12);
+  if (run.length) return startScan([...run]);
+  if (!products.length) return openSheet();
+  setView('lib');
+  toast('Tap ＋ on the products you want, then come back and start');
+};
+
+/* ---- views: Home (welcome + your list) and Products (library) ---- */
+function setView(v) {
+  $('#home').dataset.view = v;
+  $('#tabHome').classList.toggle('on', v === 'home');
+  $('#tabLib').classList.toggle('on', v === 'lib');
+  window.scrollTo({ top: 0 });
+}
+(function greet() {
+  const h = new Date().getHours();
+  $('#hello').textContent = h < 5 ? 'Late-night run?' : h < 12 ? 'Good morning' : h < 17 ? 'Good afternoon' : 'Good evening';
+})();
 
 /* Cards: tap = find it, ＋ = add to hunt list, long-press = more actions */
 let press = null;
@@ -375,7 +399,8 @@ async function loadPack(key) {
     if (!persist()) return;
     $('#q').value = '';
     renderGrid();
-    toast(`Added ${fresh.length} real products${failed ? ` (${failed} couldn’t load)` : ''}. Tap the scan button and point at the real ${key === 'mccormick' ? 'jars' : 'boxes'}.`);
+    setView('home');
+    toast(`Added ${fresh.length} real products${failed ? ` (${failed} couldn’t load)` : ''}. They’re on your list: tap Start scanning when you’re ready.`);
   } finally {
     packBusy = false;
   }
@@ -438,15 +463,19 @@ $('#q').addEventListener('keydown', (e) => {
 $('#qClear').onclick = () => { $('#q').value = ''; renderGrid(); };
 
 /* ---- tab bar ---- */
-$('#tabTop').onclick = () => window.scrollTo({ top: 0, behavior: 'smooth' });
-$('#tabAdd').onclick = () => { haptic(); openSheet(); };
+$('#tabHome').onclick = () => { haptic(); setView('home'); };
+$('#tabLib').onclick = () => { haptic(); setView('lib'); };
+$('#libAdd').onclick = () => { haptic(); openSheet(); };
+$('#qAdd').onclick = () => { haptic(); openSheet(); };
+$('#qPacks').onclick = () => { haptic(); openPacks(); };
 $('#fab').onclick = () => {
   haptic(12);
   if (run.length) return startScan([...run]);
   const list = filtered();
-  if ($('#q').value.trim() && list.length) return startScan([list[0].id]);
+  if ($('#home').dataset.view === 'lib' && $('#q').value.trim() && list.length) return startScan([list[0].id]);
   if (!products.length) return openSheet();
-  toast('Tap a product to find it, or ＋ a few to hunt them together');
+  setView('lib');
+  toast('Tap ＋ on what you’re looking for, then tap scan');
 };
 
 /* =========================================================
@@ -644,7 +673,7 @@ async function startScan(ids) {
     found: false, got: false, goal: null, cur: null, alpha: 0, lastSeen: -1e9, lastPing: -1e9, warmth: 0, el: null,
   }));
   S.on = true; S.ready = false; S.busy = false; S.heat = 0; S.particles = [];
-  S.jobs = []; S.hot = new Map();
+  S.jobs = []; S.hot = new Map(); S.motion = 0; S.movedAt = -1e9; motionPrev = null;
   $('#home').classList.remove('active');
   $('#scan').classList.add('active');
   $('#done').hidden = true;
@@ -882,7 +911,7 @@ const FAR = { fast: 630, deep: 840, frac: 0.22 };
 
 function visibleRect() {
   const [vw, vh] = srcSize();
-  if (S.kind === 'photo' || !view) return { x: 0, y: 0, w: vw, h: vh };
+  if (!view || !glCanvas.width) return { x: 0, y: 0, w: vw, h: vh };
   // The camera view is cropped to fill the screen: only tile what the user can see.
   const x0 = clamp(-view.ox / view.sc, 0, vw), y0 = clamp(-view.oy / view.sc, 0, vh);
   const x1 = clamp((glCanvas.width - view.ox) / view.sc, 0, vw), y1 = clamp((glCanvas.height - view.oy) / view.sc, 0, vh);
@@ -907,10 +936,39 @@ function tileJobs() {
   return tiles.sort((a, b) => Math.hypot(a.x + T / 2 - cx, a.y + T / 2 - cy) - Math.hypot(b.x + T / 2 - cx, b.y + T / 2 - cy));
 }
 
+/* ---- walking vs. standing still ----
+ * A tiny luminance sample of each tracker frame is compared with the last one. While the phone moves
+ * (the shopper is walking), zoomed tiles are useless (the view changes before a sweep finishes), so the
+ * detector checks the whole view back-to-back instead. Tiles kick in once the view settles. */
+const MOTION = { moving: 4.5, settle: 500 };
+let motionPrev = null;
+function measureMotion(d, now) {
+  const { width: w, height: h, data } = d;
+  const gx = 16, gy = 24, cur = new Uint8Array(gx * gy);
+  for (let j = 0; j < gy; j++) for (let i = 0; i < gx; i++) {
+    const o = ((((j + 0.5) * h / gy) | 0) * w + (((i + 0.5) * w / gx) | 0)) * 4;
+    cur[j * gx + i] = (data[o] * 77 + data[o + 1] * 150 + data[o + 2] * 29) >> 8;
+  }
+  if (motionPrev && motionPrev.length === cur.length) {
+    let sum = 0;
+    for (let k = 0; k < cur.length; k++) sum += Math.abs(cur[k] - motionPrev[k]);
+    const m = sum / cur.length;
+    S.motion = S.motion * 0.5 + m * 0.5;
+    if (S.motion > MOTION.moving) S.movedAt = now;
+  }
+  motionPrev = cur;
+}
+const isMoving = (now) => S.kind === 'camera' && now - (S.movedAt || -1e9) < MOTION.settle;
+
 /** What the detector looks at next. */
 function nextJob() {
   S.jobN = (S.jobN || 0) + 1;
   const now = performance.now();
+  if (isMoving(now)) {
+    // Walking: whole view every time, and forget tile plans made for a view that's gone.
+    S.jobs = []; S.hot.clear();
+    return { kind: 'whole' };
+  }
   // Tiles where a product was found: revisit every other job so its outline keeps up.
   for (const [k, h] of S.hot) if (now - h.at > 4000) S.hot.delete(k);
   if (S.hot.size && S.jobN % 2 === 0) {
@@ -948,6 +1006,7 @@ function pump(now) {
   const seq = ++S.seq;
   if (useTracker) {
     const { fs, d } = grab(tcap, tcapCtx, 480);
+    if (S.kind === 'camera') measureMotion(d, now);
     S.scales.set(seq, fs);
     if (S.scales.size > 60) S.scales.delete(S.scales.keys().next().value);
     trackerBusy = true; S.trackerSince = now;
@@ -1014,7 +1073,8 @@ function onResult(m) {
     const ts = S.scales.get(m.seq);
     if (trackerReady && ts) tracker.postMessage({ type: 'seed', id: t.p.id, seq: m.seq, quad: q.map((v) => v * ts) });
     // Use the (slightly stale) detection directly unless the tracker is already following it.
-    if (!(trackerReady && now - t.lastSeen < 200)) {
+    // While walking, a stale detection would be drawn where the product *was*: wait for the tracker.
+    if (!(trackerReady && (now - t.lastSeen < 200 || isMoving(now)))) {
       if (!t.cur || quadJump(t.cur, q)) t.cur = q.slice();
       t.goal = q;
       t.lastSeen = now;
@@ -1046,6 +1106,13 @@ function quadJump(a, b) {
   const cb = [(b[0] + b[2] + b[4] + b[6]) / 4, (b[1] + b[3] + b[5] + b[7]) / 4];
   const size = Math.hypot(a[4] - a[0], a[5] - a[1]);
   return Math.hypot(ca[0] - cb[0], ca[1] - cb[1]) > size * 0.6;
+}
+
+/** Is the middle of this outline (video coords) inside the visible screen? */
+function onScreen(q, W, H) {
+  const cx = (q[0] + q[2] + q[4] + q[6]) / 4, cy = (q[1] + q[3] + q[5] + q[7]) / 4;
+  const x = view.ox + cx * view.sc, y = view.oy + cy * view.sc;
+  return x > 0 && x < W && y > 0 && y < H;
 }
 
 /* ---- target chips + floating tags ---- */
@@ -1189,10 +1256,11 @@ function updateHeat(anyVisible) {
   let title, sub;
   if (anyVisible) { title = 'Locked on!'; sub = 'Tap the tag once it’s in your cart'; }
   else if (!engineReady || !S.ready) { title = 'Booting vision'; sub = 'One sec…'; }
-  else if (S.heat > 0.6) { title = 'Hot — it’s right here'; sub = 'Slow down, scan each shelf'; }
+  else if (S.heat > 0.6) { title = 'Hot — it’s close'; sub = 'Slow down a little'; }
   else if (S.heat > 0.35) { title = 'Warmer…'; sub = 'Keep going this way'; }
   else if (S.heat > 0.15) { title = 'Getting a hint'; sub = 'Hold steady for a moment'; }
-  else { title = 'Scanning'; sub = 'Hold still on each section for a few seconds'; }
+  else if (isMoving(performance.now())) { title = 'Scanning'; sub = 'Keep walking, it looks as you go'; }
+  else { title = 'Scanning'; sub = 'Looking closely at this section…'; }
   const key = on + title;
   if (key === lastHeatKey) return;
   lastHeatKey = key;
@@ -1224,11 +1292,12 @@ function loop(now) {
   let anyVisible = false;
   for (const t of S.targets) {
     // Far finds are refreshed less often (the tile has to come round again), so they're held longer.
-    const visible = !t.got && t.goal && now - t.lastSeen < (t.far ? 1800 : 650);
+    // ...and once a product has scrolled off the screen (you walked past it), let it go.
+    const visible = !t.got && t.goal && now - t.lastSeen < (t.far ? 1800 : 650) && onScreen(t.goal, W, H);
     if (visible) anyVisible = true;
     t.alpha += ((visible ? 1 : 0) - t.alpha) * (visible ? 0.22 : 0.07);
     if (t.cur && t.goal) for (let i = 0; i < 8; i++) t.cur[i] += (t.goal[i] - t.cur[i]) * 0.4;
-    if (t.found && !t.got && now - t.lastSeen > (t.far ? 2600 : 1200)) { t.found = false; t.chip.classList.remove('found'); }
+    if (t.found && !t.got && (now - t.lastSeen > (t.far ? 2600 : 1200) || (t.goal && !onScreen(t.goal, W, H)))) { t.found = false; t.chip.classList.remove('found'); }
     // sparkles along the outline
     if (t.alpha > 0.5 && t.cur && Math.random() < 0.6) {
       const q = toScreen(t.cur);
@@ -1373,14 +1442,14 @@ void main() {
   float g = dot(c, vec3(0.299, 0.587, 0.114));
 
   // The rest of the world: dim, contrasty, cool-tinted grayscale with grain + vignette.
-  vec3 world = vec3(pow(g, 1.2)) * 0.58 + vec3(0.0, 0.008, 0.03);
+  vec3 world = vec3(pow(g, 1.1)) * 0.64 + vec3(0.03, 0.025, 0.035);
   world += (hash(floor(p / uDpr) + fract(uT) * 91.0) - 0.5) * 0.04;
   vec2 v = p / uRes - 0.5;
   world *= 1.0 - dot(v, v) * 1.1;
 
   vec3 col = world;
   vec3 glow = vec3(0.0);
-  vec3 vivid = clamp(mix(vec3(g), c, 1.35) * 1.1, 0.0, 1.0);
+  vec3 vivid = clamp(mix(vec3(g), c, 1.2) * 1.06, 0.0, 1.0);
   for (int k = 0; k < 4; k++) {
     if (k >= uN) break;
     if (uA[k] < 0.002) continue;
@@ -1391,7 +1460,7 @@ void main() {
     float edge = exp(-abs(d) / (2.2 * uDpr));
     float halo = d < 0.0 ? exp(d / (34.0 * uDpr)) : 0.0;
     float shimmer = d > 0.0 ? exp(-d / (18.0 * uDpr)) * 0.18 : 0.0;
-    glow += uCol[k] * (edge * 1.3 * pulse + halo * 0.4 + shimmer) * uA[k];
+    glow += uCol[k] * (edge * 1.0 * pulse + halo * 0.3 + shimmer) * uA[k];
   }
 
   // Searching sweep: a violet scan beam that briefly reveals true color.
@@ -1400,7 +1469,7 @@ void main() {
   float band = exp(-pow((y - s) * uRes.y / (90.0 * uDpr), 2.0));
   float line = exp(-pow((y - s) * uRes.y / (1.6 * uDpr), 2.0));
   col = mix(col, c * 0.9, band * 0.35 * uSearch);
-  col += vec3(0.62, 0.42, 1.0) * (band * 0.07 + line * 0.55) * uSearch;
+  col += vec3(0.8, 0.74, 1.0) * (band * 0.05 + line * 0.3) * uSearch;
 
   o = vec4(col + glow, 1.0);
 }`;

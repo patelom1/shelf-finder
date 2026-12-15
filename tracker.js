@@ -7,7 +7,7 @@
  * "catch up" to the present.
  */
 const OPENCV_URL = 'https://docs.opencv.org/4.10.0/opencv.js';
-const RING = 40;
+const RING = 100;          // frames kept (~2 s): detection on a phone can take well over a second
 const MIN_PTS = 8;
 
 let cv = null;
@@ -84,9 +84,14 @@ function onSeed({ id, seq, quad }) {
   const pts = pickPoints(base, quad);
   if (pts.length / 2 < MIN_PTS) return;
   const t = { pts, quad: quad.slice(), seq };
-  // Catch up through every newer buffered frame.
+  // Catch up to the present in at most ~12 hops (skipping frames keeps this fast; optical flow
+  // copes with the bigger jumps), always ending on the newest frame.
   const [w, h] = dims.split('x').map(Number);
-  for (const s of [...frames.keys()].filter((k) => k > seq).sort((a, b) => a - b)) {
+  const newer = [...frames.keys()].filter((k) => k > seq).sort((a, b) => a - b);
+  const stride = Math.max(1, Math.ceil(newer.length / 12));
+  for (let i = stride - 1; i < newer.length + stride - 1; i += stride) {
+    const s = newer[Math.min(i, newer.length - 1)];
+    if (s <= t.seq) continue;
     if (!step(t, frames.get(t.seq), frames.get(s), s, w, h)) return;
   }
   tracks.set(id, t);

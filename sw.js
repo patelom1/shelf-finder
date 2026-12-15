@@ -1,5 +1,5 @@
 /* Shelf Finder — service worker: installable + works with spotty in-store signal. */
-const VERSION = 'sf-v7';
+const VERSION = 'sf-v9';
 const SHELL = [
   './', './index.html', './styles.css', './app.js', './worker.js', './tracker.js', './catalog.js', './shelf.html',
   './manifest.webmanifest', './icons/icon-192.png', './icons/apple-touch-icon.png', './icons/favicon.png',
@@ -10,7 +10,8 @@ const RUNTIME = 'sf-runtime';
 self.addEventListener('install', (e) => {
   e.waitUntil((async () => {
     const shell = await caches.open(VERSION);
-    await shell.addAll(SHELL);
+    // cache: 'reload' skips the browser's HTTP cache, so a new version never installs old files.
+    await shell.addAll(SHELL.map((u) => new Request(u, { cache: 'reload' })));
     // The vision engine is big (~10 MB): cache it, but don't fail install if it can't be fetched.
     try {
       const rt = await caches.open(RUNTIME);
@@ -50,7 +51,8 @@ self.addEventListener('fetch', (e) => {
     e.respondWith((async () => {
       const shell = await caches.open(VERSION);
       const key = req.mode === 'navigate' ? './index.html' : req;
-      const net = fetch(req).then((res) => {
+      // no-cache = always ask the server (cheap 304 if unchanged), never a stale HTTP-cache copy.
+      const net = fetch(url.href, { cache: 'no-cache', credentials: 'same-origin' }).then((res) => {
         if (res.ok) shell.put(key, res.clone());
         return res;
       }).catch(() => null);

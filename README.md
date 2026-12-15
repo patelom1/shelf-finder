@@ -16,15 +16,13 @@ Then on the phone:
 Once installed it opens full-screen with no browser bars, locks to portrait, and caches everything (including the 10 MB vision engine), so weak store Wi-Fi isn't a problem.
 
 ## Using it
-- **＋ Add** (tab bar): **search a real product** by name or barcode (from Open Food Facts, a free open grocery database) and tap it, and its package photo becomes the reference. Or photograph the box yourself and crop it tight. Doing both works best.
-- **Test packs** (empty screen or footer):
-  - **McCormick spice rack:** 12 real jars (Garlic Powder, Garlic Salt, Minced Garlic, Chili Powder, Paprika, Oregano, …). The garlic trio goes onto the hunt list, which makes it the toughest look-alike test.
-  - **Popular groceries:** Cheerios, Frosted Flakes, Froot Loops, Tostitos salsa, Folgers, Ritz.
-- **Scan a whole section from across the aisle.** Hold still on each section for a few seconds. The scanner checks the whole picture and also zoomed-in pieces of it at full camera resolution, so products only ~4–5% of the screen width (a spice jar from across the aisle) can be found. A label check stops look-alikes with the same logo from lighting up. The **1×/2×** button zooms the camera on phones that support it, for even farther.
-- **Tap a product** to find it right away.
-- **＋ on a product** adds it to the hunt list (up to 4). The **big camera button** then hunts for all of them at once, each in its own color.
-- **Long-press a product** for more: add a photo angle, delete it, and so on.
-- In the scanner, **tap the glowing tag** once the item is in your cart.
+- **Home** is a calm welcome screen with **Your list** (up to 4 items) and a big **Start scanning** button. Nothing scans until you tap it.
+- **Products** (tab bar) is your library. Tap **＋** on a product to put it on your list, tap its photo to find just that one now, and long-press for more (another photo angle, delete).
+- **Add a product**: search a real product by name or barcode (Open Food Facts) and its package photo becomes the reference, or photograph the box yourself and crop it tight. Doing both works best.
+- **Test packs**: **McCormick spice rack** (12 real jars; the 3 garlics go on your list as a look-alike test) or **Popular groceries**.
+- **Just keep walking.** While the phone moves, the scanner checks the whole view back-to-back and the tracker keeps each outline glued to its product. Items that scroll off the screen let go.
+- **Scan a whole section from across the aisle** by holding still for a few seconds. When the view settles, the scanner also checks zoomed-in pieces of the full camera image, so products only ~4–5% of the screen width can be found. A label check stops look-alikes with the same logo from lighting up. **1×/2×** zooms the camera on phones that support it.
+- In the scanner, **tap the tag** once the item is in your cart.
 
 ## Local development
 ```bash
