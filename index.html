@@ -1,0 +1,241 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="theme-color" content="#07060d">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Shelf Finder">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="format-detection" content="telephone=no">
+<title>Shelf Finder</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" href="icons/favicon.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;700&family=Unbounded:wght@500;700;900&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<div class="bg" aria-hidden="true">
+  <span class="blob b1"></span><span class="blob b2"></span><span class="blob b3"></span>
+  <div class="grid-floor"></div>
+  <div class="grain"></div>
+</div>
+
+<!-- ================= HOME ================= -->
+<main id="home" class="screen active">
+  <header class="top">
+    <div class="logo"><span class="logo-mark"><i></i></span>Shelf<b>Finder</b></div>
+    <div class="engine" id="engine" data-state="loading" title="Vision engine"><i></i><span>Loading</span></div>
+  </header>
+
+  <section class="greet">
+    <h1>What are we <span class="pop">hunting</span> today?</h1>
+  </section>
+
+  <div class="searchwrap">
+    <div class="search">
+      <svg viewBox="0 0 24 24" width="20" height="20"><circle cx="11" cy="11" r="7" fill="none" stroke="currentColor" stroke-width="2.2"/><path d="M16.5 16.5L21 21" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>
+      <input id="q" type="search" placeholder="Search your products" autocomplete="off" autocorrect="off" enterkeyhint="search">
+      <button class="clear" id="qClear" aria-label="Clear search" hidden>✕</button>
+    </div>
+  </div>
+
+  <div class="install" id="install" hidden>
+    <img src="icons/icon-192.png" alt="">
+    <div><b>Put it on your Home Screen</b><small id="installText">Full-screen scanning, works on weak store Wi-Fi.</small></div>
+    <button class="btn mini" id="installBtn">How?</button>
+    <button class="x-plain" id="installX" aria-label="Dismiss">✕</button>
+  </div>
+
+  <section class="hunt" id="hunt" hidden>
+    <div class="sec-head"><h2>Hunt list</h2><small id="huntCount"></small></div>
+    <div class="hunt-row" id="huntRow"></div>
+  </section>
+
+  <section id="catalog">
+    <div class="sec-head"><h2>Your products</h2><small id="count"></small></div>
+    <div id="grid" class="grid"></div>
+  </section>
+
+  <div id="empty" class="empty" hidden>
+    <div class="demo" id="demo" aria-hidden="true"><div class="demo-scan"></div></div>
+    <h3>Teach it your first product</h3>
+    <p>Snap the front of a package and crop it tight. Then walk the aisle and it will glow while everything else turns gray.</p>
+    <div class="empty-acts">
+      <button class="btn primary" id="emptyAdd">＋ Add a product</button>
+      <button class="btn ghost" id="emptyStarter">✦ Load a test pack</button>
+    </div>
+  </div>
+
+  <footer class="foot">
+    <button class="link" id="starterBtn">Test packs</button>
+    <span>·</span>
+    <a class="link" href="shelf.html" target="_blank" rel="noopener">Test shelf</a>
+    <span>·</span>
+    <button class="link" id="exportBtn">Export</button>
+    <span>·</span>
+    <label class="link">Import<input type="file" id="importInput" accept="application/json,.json" hidden></label>
+    <p class="muted">Vision runs entirely on your phone. Product search &amp; photos: <a class="link" href="https://world.openfoodfacts.org" target="_blank" rel="noopener">Open Food Facts</a> (CC BY-SA).</p>
+  </footer>
+</main>
+
+<!-- ================= TAB BAR ================= -->
+<nav class="tabbar" id="tabbar">
+  <button class="tab" id="tabTop" aria-label="Products">
+    <svg viewBox="0 0 24 24" width="24" height="24"><rect x="3.5" y="3.5" width="7" height="7" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><rect x="13.5" y="3.5" width="7" height="7" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><rect x="3.5" y="13.5" width="7" height="7" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><rect x="13.5" y="13.5" width="7" height="7" rx="2" fill="none" stroke="currentColor" stroke-width="2"/></svg>
+    <span>Products</span>
+  </button>
+  <button class="fab" id="fab" aria-label="Start scanning">
+    <span class="fab-ring"></span>
+    <svg viewBox="0 0 24 24" width="30" height="30"><path d="M4 8V6a2 2 0 012-2h2M16 4h2a2 2 0 012 2v2M20 16v2a2 2 0 01-2 2h-2M8 20H6a2 2 0 01-2-2v-2" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/><rect x="9" y="8" width="6" height="8" rx="1.5" fill="currentColor"/></svg>
+    <b class="fab-badge" id="fabBadge" hidden></b>
+  </button>
+  <button class="tab" id="tabAdd" aria-label="Add product">
+    <svg viewBox="0 0 24 24" width="24" height="24"><circle cx="12" cy="12" r="8.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 8v8M8 12h8" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+    <span>Add</span>
+  </button>
+</nav>
+
+<!-- ================= ACTION SHEET (long-press) ================= -->
+<div class="sheet-bg" id="actBg"></div>
+<section class="actions" id="actions">
+  <div class="act-head" id="actHead"></div>
+  <button data-a="find">Find it now</button>
+  <button data-a="hunt">Add to hunt list</button>
+  <button data-a="angle">Add another photo angle</button>
+  <button data-a="del" class="danger">Delete product</button>
+  <button data-a="cancel" class="cancel">Cancel</button>
+</section>
+<input type="file" accept="image/*" capture="environment" id="angleInput" hidden>
+
+<!-- ================= SCANNER SOURCE PICKER ================= -->
+<section class="actions" id="srcSheet">
+  <div class="act-head"><b>What should the scanner look at?</b></div>
+  <button data-src="virtual">✦ Virtual shelf (your products + real neighbors)</button>
+  <button data-src="photo">Pick a shelf photo…</button>
+  <button data-src="camera">Live camera</button>
+  <button data-src="cancel" class="cancel">Cancel</button>
+</section>
+
+<!-- ================= TEST PACKS ================= -->
+<section class="actions" id="packSheet">
+  <div class="act-head"><b>Load real products to test with</b></div>
+  <button data-pack="mccormick" class="pack"><b>McCormick spice rack</b><small>12 classic jars. They all look alike, so it's the hardest test.</small></button>
+  <button data-pack="popular" class="pack"><b>Popular groceries</b><small>Cheerios, Frosted Flakes, Froot Loops, Tostitos salsa, Folgers, Ritz</small></button>
+  <button data-pack="cancel" class="cancel">Cancel</button>
+</section>
+
+<!-- ================= INSTALL HOW-TO ================= -->
+<section class="actions howto" id="howto">
+  <div class="act-head"><b>Add to Home Screen</b></div>
+  <ol id="howtoSteps"></ol>
+  <button class="cancel" id="howtoOk">Got it</button>
+</section>
+
+<!-- ================= SCANNER ================= -->
+<section id="scan" class="screen" aria-label="Scanner">
+  <canvas id="gl"></canvas>
+  <canvas id="fx"></canvas>
+  <div id="labels"></div>
+  <div class="reticle" id="reticle"><i></i><i></i><i></i><i></i></div>
+
+  <div class="scan-top">
+    <button class="icon" id="closeScan" aria-label="Close">
+      <svg viewBox="0 0 24 24" width="20" height="20"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg>
+    </button>
+    <div class="targets" id="targets"></div>
+    <button class="icon" id="photoSrcBtn" aria-label="Test with a shelf photo" title="Test with a shelf photo">
+      <svg viewBox="0 0 24 24" width="20" height="20"><rect x="4" y="5" width="16" height="14" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><path d="M4 16l5-5 4 4 3-3 4 4" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>
+    </button>
+    <button class="icon zoom" id="zoomBtn" aria-label="Zoom" hidden>1×</button>
+    <button class="icon" id="torchBtn" aria-label="Flashlight" hidden>
+      <svg viewBox="0 0 24 24" width="20" height="20"><path d="M13 2L4 14h7l-1 8 9-12h-7z" fill="currentColor"/></svg>
+    </button>
+  </div>
+
+  <div class="scan-msg" id="scanMsg" hidden></div>
+
+  <div class="scan-bottom">
+    <div class="heat" id="heat">
+      <div class="heat-bars" id="heatBars"></div>
+      <div class="heat-text"><b id="heatText">Scanning</b><small id="heatSub">Walk slowly · hold steady</small></div>
+    </div>
+  </div>
+
+  <div class="done" id="done" hidden>
+    <div class="done-card">
+      <div class="done-burst">✓</div>
+      <h2>Hunt complete</h2>
+      <p id="doneText">Everything on your list is in the cart.</p>
+      <button class="btn primary" id="doneBtn">Done</button>
+    </div>
+  </div>
+</section>
+
+<!-- ================= ADD PRODUCT SHEET ================= -->
+<div class="sheet-bg" id="sheetBg"></div>
+<section class="sheet" id="sheet" aria-label="Add product">
+  <div class="grab"></div>
+  <h3 id="sheetTitle">New product</h3>
+  <div class="field">
+    <span>Find a real product</span>
+    <div class="psearch">
+      <svg viewBox="0 0 24 24" width="18" height="18"><circle cx="11" cy="11" r="7" fill="none" stroke="currentColor" stroke-width="2.2"/><path d="M16.5 16.5L21 21" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>
+      <input id="pq" type="search" placeholder="Cheerios, Tostitos salsa, or a barcode" autocomplete="off" enterkeyhint="search">
+    </div>
+    <div class="presults" id="presults"></div>
+  </div>
+  <div class="or"><span>details</span></div>
+  <label class="field"><span>Name</span><input id="fName" placeholder="e.g. Honey Oat Crunch 12 oz" maxlength="60"></label>
+  <label class="field"><span>Where it lives <em>(optional)</em></span><input id="fAisle" placeholder="Aisle 7 · left side · eye level" maxlength="60"></label>
+  <div class="field">
+    <span>Reference photos</span>
+    <div class="photos" id="photos">
+      <label class="photo-add" title="Take a photo">
+        <input type="file" accept="image/*" capture="environment" id="fCamera" hidden>
+        <svg viewBox="0 0 24 24" width="26" height="26"><path d="M4 8h3l2-3h6l2 3h3v11H4z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><circle cx="12" cy="13" r="3.5" fill="none" stroke="currentColor" stroke-width="1.8"/></svg>
+        <small>Camera</small>
+      </label>
+      <label class="photo-add" title="Choose from library">
+        <input type="file" accept="image/*" id="fLibrary" hidden>
+        <svg viewBox="0 0 24 24" width="26" height="26"><rect x="4" y="5" width="16" height="14" rx="2" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M4 16l5-5 4 4 3-3 4 4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>
+        <small>Library</small>
+      </label>
+    </div>
+    <p class="hint">Picked a product above? Its photo is already here. Adding <b>your own shot</b> of the real box makes it even more reliable, especially if the package design changed.</p>
+  </div>
+  <div class="sheet-actions">
+    <button class="btn ghost" id="cancelSheet">Cancel</button>
+    <button class="btn primary" id="saveProduct">Save product</button>
+  </div>
+</section>
+
+<!-- ================= CROPPER ================= -->
+<section class="cropper" id="cropper" hidden>
+  <p class="crop-title">Drag the corners to hug the package</p>
+  <div class="crop-stage">
+    <div class="crop-frame" id="cropFrame">
+      <img id="cropImg" alt="">
+      <div class="crop-box" id="cropBox">
+        <i data-h="nw"></i><i data-h="ne"></i><i data-h="se"></i><i data-h="sw"></i>
+      </div>
+    </div>
+  </div>
+  <div class="crop-actions">
+    <button class="btn ghost" id="cropCancel">Retake</button>
+    <button class="btn primary" id="cropOk">Use this crop</button>
+  </div>
+</section>
+
+<!-- photo-mode picker for scanner (desk testing) -->
+<input type="file" accept="image/*" id="testPhoto" hidden>
+
+<div class="toast" id="toast"><span id="toastText"></span><button id="toastAction" hidden></button></div>
+
+<script type="module" src="app.js"></script>
+</body>
+</html>

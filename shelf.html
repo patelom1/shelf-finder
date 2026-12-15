@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Shelf Finder · Test shelf</title>
+<link rel="icon" type="image/png" href="icons/favicon.png">
+<style>
+  html, body { margin: 0; height: 100%; background: #111; overflow: hidden; font-family: system-ui, -apple-system, sans-serif; }
+  canvas { display: block; width: 100vw; height: 100vh; }
+  .bar { position: fixed; top: 12px; left: 50%; transform: translateX(-50%); display: flex; gap: 8px; align-items: center; padding: 8px 8px 8px 16px; border-radius: 16px; background: rgba(12, 10, 24, 0.86); color: #f5f2ff; backdrop-filter: blur(14px); box-shadow: 0 10px 30px rgba(0, 0, 0, 0.4); transition: opacity 0.4s; font-size: 14px; white-space: nowrap; }
+  .bar.fade { opacity: 0; pointer-events: none; }
+  .bar button { font: inherit; font-weight: 700; border: 0; border-radius: 10px; padding: 9px 14px; cursor: pointer; background: #2a2443; color: #f5f2ff; }
+  .bar button.primary { background: linear-gradient(100deg, #ff3b6b, #ffb21e); color: #12091a; }
+  .status { position: fixed; inset: 0; display: grid; place-items: center; color: #cfcae6; font-size: 18px; }
+  .status[hidden] { display: none; }
+  .credit { position: fixed; right: 8px; bottom: 8px; color: #333; background: rgba(255, 255, 255, 0.8); padding: 3px 8px; border-radius: 6px; font-size: 11px; }
+  @media print { .bar { display: none; } canvas { width: 100%; height: auto; } @page { size: landscape; margin: 0.4in; } }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div class="status" id="status">Loading real products…</div>
+<div class="bar" id="bar">
+  <b>Test shelf</b>
+  <span>Point Shelf Finder at this screen</span>
+  <button id="packBtn">Spices</button>
+  <button id="shuffle">Shuffle</button>
+  <button id="full">Full screen</button>
+  <button id="print" class="primary">Print</button>
+</div>
+<div class="credit">Product photos: Open Food Facts (CC BY-SA)</div>
+<script type="module">
+  import { STARTER, DECOYS, PACKS, topHit, fetchPhoto, blobToImage, drawShelf, packPhoto } from './catalog.js';
+
+  const canvas = document.getElementById('c');
+  const status = document.getElementById('status');
+  let seed = 11;
+  let images = [];
+  let mode = new URLSearchParams(location.search).get('pack') === 'mccormick' ? 'spices' : 'groceries';
+  const packBtn = document.getElementById('packBtn');
+
+  async function load() {
+    status.hidden = false;
+    status.textContent = 'Loading real products…';
+    let imgs;
+    if (mode === 'spices') {
+      imgs = await Promise.all(PACKS.mccormick.items.map(async (it) => {
+        try { const i = new Image(); i.src = await packPhoto(it); await i.decode(); return i; } catch { return null; }
+      }));
+    } else {
+      const hits = await Promise.all([...STARTER, ...DECOYS].map(topHit));
+      imgs = await Promise.all(hits.filter(Boolean).map(async (p) => {
+        try { return await blobToImage(await fetchPhoto(p)); } catch { return null; }
+      }));
+    }
+    images = imgs.filter(Boolean);
+    packBtn.textContent = mode === 'spices' ? 'Groceries' : 'Spices';
+    if (!images.length) { status.textContent = 'Couldn’t reach Open Food Facts. Check your connection.'; return; }
+    status.hidden = true;
+    render();
+  }
+  packBtn.onclick = () => { mode = mode === 'spices' ? 'groceries' : 'spices'; load(); };
+
+  function shuffled(arr, s) {
+    const a = arr.slice();
+    let t = s;
+    for (let i = a.length - 1; i > 0; i--) {
+      t = (t * 9301 + 49297) % 233280;
+      const j = Math.floor((t / 233280) * (i + 1));
+      [a[i], a[j]] = [a[j], a[i]];
+    }
+    return a;
+  }
+
+  function render() {
+    if (!images.length) return;
+    const dpr = Math.min(devicePixelRatio || 1, 2);
+    const landscape = innerWidth >= innerHeight;
+    const spices = mode === 'spices';
+    const cols = spices ? (landscape ? 6 : 4) : (landscape ? 7 : 4);
+    const rows = spices ? (landscape ? 2 : 3) : (landscape ? 3 : 5);
+    const items = shuffled(images, seed).slice(0, cols * rows);
+    while (items.length < cols * rows) items.push(null);
+    const shelf = drawShelf(items, cols, Math.round(innerWidth * dpr), Math.round(innerHeight * dpr), seed, { lighting: false });
+    canvas.width = shelf.width; canvas.height = shelf.height;
+    canvas.getContext('2d').drawImage(shelf, 0, 0);
+  }
+
+  document.getElementById('shuffle').onclick = () => { seed = (seed * 31 + 17) % 100000; render(); };
+  document.getElementById('full').onclick = () => document.documentElement.requestFullscreen?.();
+  document.getElementById('print').onclick = () => print();
+  let t;
+  addEventListener('resize', () => { clearTimeout(t); t = setTimeout(render, 150); });
+  const bar = document.getElementById('bar');
+  let idle;
+  const wake = () => { bar.classList.remove('fade'); clearTimeout(idle); idle = setTimeout(() => bar.classList.add('fade'), 3500); };
+  addEventListener('pointermove', wake); addEventListener('pointerdown', wake); wake();
+  load();
+</script>
+</body>
+</html>
